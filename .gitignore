@@ -1,0 +1,26 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Données (téléchargées, volumineuses)
+data/raw/
+data/processed/
+
+# MLflow (base de suivi et artefacts locaux)
+mlflow.db
+mlruns/
+mlartifacts/
+
+# Outils
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.DS_Store
+.env
