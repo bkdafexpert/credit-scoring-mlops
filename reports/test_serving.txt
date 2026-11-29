@@ -1,0 +1,16 @@
+POST http://127.0.0.1:5001/invocations -> HTTP 200
+
+            proba_defaut  prediction decision  seuil  TARGET_reel
+SK_ID_CURR                                                       
+309296          0.341947           0  accordé   0.46            0
+316121          0.245398           0  accordé   0.46            0
+220130          0.440803           0  accordé   0.46            0
+254432          0.259043           0  accordé   0.46            0
+345565          0.575813           1   refusé   0.46            0
+125782          0.499186           1   refusé   0.46            0
+433605          0.627168           1   refusé   0.46            0
+268903          0.220514           0  accordé   0.46            0
+284617          0.597912           1   refusé   0.46            0
+131463          0.216846           0  accordé   0.46            1
+
+Coût métier sur ces 10 clients : 1.400
