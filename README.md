@@ -20,6 +20,33 @@ Coût métier : `(10 × FN + 1 × FP) / n`, car un faux négatif (crédit accord
 plus qu'un faux positif (crédit refusé à un bon client). L'AUC de test (0,791) est proche de celle de validation
 croisée (0,788) et reste sous 0,82 : rien n'indique de fuite de données.
 
+## API de scoring (partie 2)
+
+L'API FastAPI sert le modèle champion, exporté dans `models/` sans dépendance à MLflow.
+
+```bash
+cp .env.example .env                 # puis renseigner API_KEY et POSTGRES_PASSWORD
+docker compose up --build -d         # API : http://localhost:8010/docs
+docker compose --profile test run --build --rm tests
+```
+
+| Route | Rôle |
+|---|---|
+| `POST /predict` | probabilité de défaut et décision (en-tête `X-API-Key` obligatoire) |
+| `GET /health` | état du modèle et de la base |
+
+- **Entrées** : 10 champs obligatoires et 5 facultatifs ; l'API calcule les ratios. Les autres variables viennent
+  de l'historique du client si `client_id` est connu, sinon elles sont absentes (LightGBM accepte les valeurs manquantes).
+- **Erreurs** : 401 (clé), 422 (donnée absente, hors plage, incohérente ou de mauvais type), 503 (historique indisponible).
+- **Journal** : chaque appel à `/predict` est enregistré dans la table PostgreSQL `predictions` (entrées, score, temps,
+  erreur). Si la base tombe, l'API continue de répondre et écrit l'erreur dans ses journaux JSON.
+
+Charger l'historique de 5 000 clients du jeu de test (données locales, non versionnées) :
+
+```bash
+set -a; . ./.env; set +a; uv run --all-groups python scripts/load_clients.py 5000
+```
+
 ## Organisation
 
 | Fichier | Contenu |
@@ -33,6 +60,8 @@ croisée (0,788) et reste sous 0,82 : rien n'indique de fuite de données.
 | `src/credit_scoring/modeling.py` | chargement, découpage, validation croisée |
 | `src/credit_scoring/tracking.py` | aides MLflow |
 | `src/credit_scoring/serving.py` | modèle pyfunc qui embarque le seuil et renvoie la décision |
+| `src/credit_scoring/api/` | API : configuration, validation, variables, modèle, stockage |
+| `models/` | modèle exporté et métadonnées (seuil, variables) |
 | `scripts/` | construction des features, serveur MLflow, test du serving |
 | `reports/` | figures, captures de l'interface MLflow, sortie du test de serving |
 
