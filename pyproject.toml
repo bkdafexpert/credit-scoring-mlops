@@ -1,19 +1,19 @@
 [project]
 name = "credit-scoring"
-version = "0.1.0"
+version = "0.2.0"
 description = "Modèle de scoring crédit pour Prêt à dépenser (Home Credit) avec suivi MLOps MLflow"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "fastapi",
+    "joblib",
     "lightgbm>=4.7.0",
-    "matplotlib>=3.11.2",
-    "mlflow>=3.18.0",
     "numpy>=2.5.5",
     "pandas>=3.1.1",
-    "pyarrow>=26.0.1",
+    "psycopg[binary,pool]",
+    "pydantic-settings",
     "scikit-learn>=1.9.1",
-    "seaborn>=0.13.2",
-    "shap>=0.54.1",
+    "uvicorn",
 ]
 
 [build-system]
@@ -21,7 +21,16 @@ requires = ["uv_build>=0.13.5,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
+# Entraînement (partie 1) : inutile dans l'image de l'API
+training = [
+    "matplotlib>=3.11.2",
+    "mlflow>=3.18.0",
+    "pyarrow>=26.0.1",
+    "seaborn>=0.13.2",
+    "shap>=0.54.1",
+]
 dev = [
+    "httpx",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
@@ -34,6 +43,10 @@ notebook = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+markers = [
+    "postgres: nécessite une base PostgreSQL (TEST_DATABASE_URL)",
+    "data: nécessite les données Home Credit en local (data/processed/features.parquet)",
+]
 
 [tool.ruff]
 line-length = 120
