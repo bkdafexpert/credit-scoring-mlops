@@ -10,8 +10,7 @@ wheels/
 .venv
 
 # Données (téléchargées, volumineuses)
-data/raw/
-data/processed/
+data/
 
 # MLflow (base de suivi et artefacts locaux)
 mlflow.db
