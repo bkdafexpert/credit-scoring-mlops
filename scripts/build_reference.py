@@ -10,6 +10,7 @@ Usage : uv run --all-groups python scripts/build_reference.py
 import json
 from pathlib import Path
 
+import joblib
 import pandas as pd
 
 from credit_scoring.api.model import ScoringModel
@@ -24,7 +25,7 @@ def main() -> None:
     model = ScoringModel.load(ROOT / "models")
     X_train, X_test, *_ = split(*load_dataset(ROOT / "data/processed/features.parquet"))
     held_out = X_test.iloc[N_SIMULATED:].sample(20_000, random_state=0)
-    scores = pd.Series(model.estimator.predict_proba(held_out[model.features])[:, 1])
+    scores = pd.Series(joblib.load(ROOT / "models/model.joblib").predict_proba(held_out[model.features])[:, 1])
     reference = build_reference(X_train[model.monitored_features], scores)
     reference |= {"n_features": len(X_train), "n_score": len(scores), "model_version": model.version}
     reference["refusal_rate"] = float((scores >= model.threshold).mean())

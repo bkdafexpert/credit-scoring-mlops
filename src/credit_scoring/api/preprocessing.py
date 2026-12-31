@@ -5,7 +5,6 @@ qu'à l'entraînement. Une variable inconnue vaut NaN, que LightGBM sait traiter
 """
 
 import numpy as np
-import pandas as pd
 
 from credit_scoring.api.schemas import DemandeCredit
 
@@ -54,7 +53,7 @@ def request_features(demande: DemandeCredit) -> dict[str, float]:
     return features
 
 
-def build_row(demande: DemandeCredit, history: dict | None, columns: list[str]) -> pd.DataFrame:
+def build_row(demande: DemandeCredit, history: dict | None, columns: list[str]) -> np.ndarray:
     """Une ligne dans l'ordre attendu par le modèle : historique du client, puis valeurs de la demande."""
     values = (history or {}) | request_features(demande)
-    return pd.DataFrame([values]).reindex(columns=columns).astype("float32")
+    return np.array([[values.get(c, np.nan) for c in columns]], dtype=np.float32)
