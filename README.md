@@ -53,9 +53,13 @@ set -a; . ./.env; set +a; uv run --all-groups python scripts/load_clients.py 500
 
 | Outil | Adresse | Rôle |
 |---|---|---|
-| Tableau de bord (Streamlit) | http://localhost:8511 | erreurs, latence, temps de calcul, scores, dérive, alertes |
+| Tableau de bord (Grafana) | http://127.0.0.1:8513 | erreurs, latence, refus, dérive, seuils |
+| Analyse détaillée (Streamlit) | http://127.0.0.1:8511 | temps de calcul, scores, dérive par variable, anomalies en clair |
 | pgweb, en lecture seule | http://localhost:8512 | consulter la base (`docker compose --profile admin up -d`) |
 | [notebook 05](notebooks/05_derive_donnees.ipynb) | | analyse complète de la dérive, avec Evidently |
+
+Grafana lit PostgreSQL avec un compte en lecture seule, sans accès aux données des clients. Définir `GRAFANA_DB_PASSWORD`
+dans `.env`, puis lancer `scripts/setup_grafana.py` avant le premier démarrage et chaque jour pour actualiser la dérive.
 
 **Lire les indicateurs**
 
@@ -141,7 +145,7 @@ Si le modèle change, régénérer sa version ONNX : `uv run --all-groups python
 | `src/credit_scoring/api/` | API : configuration, validation, variables, modèle, stockage |
 | `src/credit_scoring/monitoring.py` | PSI, indicateurs par jour, alertes |
 | `src/credit_scoring/simulation.py` | demandes simulées à partir du jeu de test |
-| `monitoring/` | tableau de bord Streamlit, rapport Evidently |
+| `monitoring/` | tableaux de bord Grafana et Streamlit, rapport Evidently |
 | `.github/workflows/` | pipeline CI/CD |
 | `models/` | modèle d'origine et version ONNX, métadonnées (seuil, variables) et référence du suivi |
 | `scripts/` | construction des features, exports du modèle, trafic simulé, profilage et test de charge |
