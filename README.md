@@ -47,6 +47,46 @@ Charger l'historique de 5 000 clients du jeu de test (données locales, non vers
 set -a; . ./.env; set +a; uv run --all-groups python scripts/load_clients.py 5000
 ```
 
+## Suivi en production
+
+![Tableau de bord](reports/screenshots/tableau_de_bord.png)
+
+| Outil | Adresse | Rôle |
+|---|---|---|
+| Tableau de bord (Streamlit) | http://localhost:8511 | erreurs, latence, temps de calcul, scores, dérive, alertes |
+| pgweb, en lecture seule | http://localhost:8512 | consulter la base (`docker compose --profile admin up -d`) |
+| [notebook 05](notebooks/05_derive_donnees.ipynb) | | analyse complète de la dérive, avec Evidently |
+
+**Lire les indicateurs**
+
+| Indicateur | Alerte si | Que faire |
+|---|---|---|
+| Appels en erreur | plus de 5 % par jour | lire la colonne `error` : 422 = données mal envoyées, 5xx = panne de l'API ou de la base |
+| Latence p95 | plus de 100 ms | comparer au temps de calcul du modèle : s'il est stable, les requêtes attendent leur tour |
+| Taux de refus | plus de 10 points d'écart avec la référence (31 %) | chercher quels clients ont changé |
+| PSI d'une variable | plus de 0,25 (à surveiller dès 0,10) | vérifier d'abord la part de valeurs manquantes, puis la population |
+
+- **Référence** (`models/reference.json`, créée par `scripts/build_reference.py`) : variables du jeu d'entraînement et
+  scores de 20 000 clients du jeu de test, résumés par tranches. Aucune donnée individuelle.
+- **Une dérive n'est pas une erreur du modèle** : elle signale qu'il faut vérifier. La performance réelle ne se mesure
+  qu'une fois les remboursements connus.
+- **Evidently** ne gère pas pandas 3 : il tourne dans un environnement isolé (`monitoring/evidently_report.py`).
+
+**Trafic de démonstration** : `scripts/simulate_traffic.py` appelle la vraie API avec des clients du jeu de test, puis
+répartit les appels sur 14 jours. Il provoque une dérive, une série d'erreurs et un pic de charge.
+
+```bash
+set -a; . ./.env; set +a; uv run --all-groups python scripts/simulate_traffic.py
+```
+
+**Données personnelles (RGPD)** : le tableau de bord ne lit ni l'identifiant du client ni sa demande. Les valeurs refusées
+et la clé d'API ne sont jamais enregistrées. La durée de conservation est à fixer avec le métier ; par exemple, pour
+supprimer les appels de plus de 12 mois :
+
+```bash
+docker compose exec db psql -U scoring -c "DELETE FROM predictions WHERE created_at < now() - interval '12 months'"
+```
+
 ## Organisation
 
 | Fichier | Contenu |
@@ -55,15 +95,19 @@ set -a; . ./.env; set +a; uv run --all-groups python scripts/load_clients.py 500
 | `notebooks/02_comparaison_modeles.ipynb` | score métier, 5 modèles en validation croisée, suivi MLflow |
 | `notebooks/03_optimisation_registry.ipynb` | recherche d'hyperparamètres, seuil métier, test, model registry |
 | `notebooks/04_interpretabilite_shap.ipynb` | importance globale et locale (SHAP) |
+| `notebooks/05_derive_donnees.ipynb` | dérive des données et anomalies en production |
 | `src/credit_scoring/features.py` | jointures et agrégations (adapté du kernel Kaggle de jsaguiar) |
 | `src/credit_scoring/metrics.py` | coût métier, optimisation du seuil, scorer scikit-learn |
 | `src/credit_scoring/modeling.py` | chargement, découpage, validation croisée |
 | `src/credit_scoring/tracking.py` | aides MLflow |
 | `src/credit_scoring/serving.py` | modèle pyfunc qui embarque le seuil et renvoie la décision |
 | `src/credit_scoring/api/` | API : configuration, validation, variables, modèle, stockage |
-| `models/` | modèle exporté et métadonnées (seuil, variables) |
+| `src/credit_scoring/monitoring.py` | PSI, indicateurs par jour, alertes |
+| `src/credit_scoring/simulation.py` | demandes simulées à partir du jeu de test |
+| `monitoring/` | tableau de bord Streamlit, rapport Evidently |
+| `models/` | modèle exporté, métadonnées (seuil, variables) et référence du suivi |
 | `scripts/` | construction des features, serveur MLflow, test du serving |
-| `reports/` | figures, captures de l'interface MLflow, sortie du test de serving |
+| `reports/` | figures, captures (MLflow, stockage, tableau de bord), rapport Evidently, sortie du test de serving |
 
 ## Reproduire
 
