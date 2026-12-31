@@ -5,6 +5,8 @@ from pydantic import ValidationError
 from credit_scoring.api import app as app_module
 from credit_scoring.api.app import create_app
 from credit_scoring.api.config import Settings
+from credit_scoring.api.schemas import DemandeCredit
+from credit_scoring.simulation import new_partner
 
 
 def test_prediction(client, demande):
@@ -155,3 +157,8 @@ def test_health(client, storage):
     storage.down = True
     assert client.get("/health").json()["base_de_donnees"] == "indisponible"
     assert storage.records == []
+
+
+def test_nouveau_partenaire_est_une_demande_valide(demande):
+    result = DemandeCredit(**new_partner(demande | {"client_id": 7}))
+    assert (result.client_id, result.score_externe_3) == (None, None)

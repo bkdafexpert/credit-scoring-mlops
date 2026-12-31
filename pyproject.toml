@@ -39,6 +39,10 @@ notebook = [
     "jupyterlab>=4.6.6",
     "nbconvert>=7.17.2",
 ]
+monitoring = [
+    "plotly>=5.24.1",
+    "streamlit>=1.69.0",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -59,4 +63,4 @@ ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
-"notebooks/*" = ["E402"]
+"notebooks/*" = ["E402", "S603", "S607"]

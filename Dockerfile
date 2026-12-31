@@ -26,6 +26,19 @@ COPY --chown=app:app tests ./tests
 USER app
 CMD ["pytest", "-p", "no:cacheprovider"]
 
+# --- Tableau de bord de suivi ---
+FROM builder AS dashboard-deps
+RUN uv sync --frozen --no-dev --group monitoring
+FROM base AS dashboard
+COPY --from=dashboard-deps /app /app
+COPY models/reference.json ./models/
+COPY monitoring/dashboard.py ./monitoring/
+USER app
+EXPOSE 8501
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
+    CMD python -c "import os, urllib.request as u; u.urlopen(f'http://localhost:{os.environ.get(\"PORT\", 8501)}/_stcore/health', timeout=4)"
+CMD ["sh", "-c", "exec streamlit run monitoring/dashboard.py --server.address 0.0.0.0 --server.port ${PORT:-8501} --server.headless true --browser.gatherUsageStats false --client.toolbarMode minimal --theme.base light"]
+
 # --- Image de l'API : ni uv, ni tests, utilisateur non root ---
 FROM base AS runtime
 COPY --from=builder /app /app

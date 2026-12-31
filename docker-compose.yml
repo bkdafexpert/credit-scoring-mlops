@@ -35,6 +35,35 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Suivi en production : http://localhost:8511
+  dashboard:
+    build:
+      context: .
+      target: dashboard
+    image: credit-scoring-dashboard:${IMAGE_TAG:-latest}
+    environment:
+      DATABASE_URL: postgresql://scoring:${POSTGRES_PASSWORD}@db:5432/scoring
+      DASHBOARD_NOTE: ${DASHBOARD_NOTE:-}
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8511}:8501"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Consultation de la base, en lecture seule : docker compose --profile admin up -d   puis http://localhost:8512
+  pgweb:
+    profiles: ["admin"]
+    image: sosedoff/pgweb:0.16.2
+    command: ["pgweb", "--bind=0.0.0.0", "--listen=8081", "--readonly", "--skip-open"]
+    environment:
+      PGWEB_DATABASE_URL: postgresql://scoring:${POSTGRES_PASSWORD}@db:5432/scoring?sslmode=disable
+    ports:
+      - "127.0.0.1:${PGWEB_PORT:-8512}:8081"
+    depends_on:
+      db:
+        condition: service_healthy
+
   # Base séparée et jetable : les tests vident les tables
   db-test:
     profiles: ["test"]
