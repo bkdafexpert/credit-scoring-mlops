@@ -1,0 +1,29 @@
+[
+ {
+  "appels_simultanes": 1,
+  "appels": 4303,
+  "erreurs": 0,
+  "debit_par_s": 537.9,
+  "mediane_ms": 1.8,
+  "p95_ms": 2.1,
+  "p99_ms": 2.8
+ },
+ {
+  "appels_simultanes": 4,
+  "appels": 5200,
+  "erreurs": 0,
+  "debit_par_s": 650.0,
+  "mediane_ms": 6.0,
+  "p95_ms": 8.5,
+  "p99_ms": 11.6
+ },
+ {
+  "appels_simultanes": 64,
+  "appels": 4701,
+  "erreurs": 0,
+  "debit_par_s": 587.6,
+  "mediane_ms": 107.5,
+  "p95_ms": 122.9,
+  "p99_ms": 174.4
+ }
+]

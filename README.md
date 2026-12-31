@@ -22,7 +22,7 @@ croisée (0,788) et reste sous 0,82 : rien n'indique de fuite de données.
 
 ## API de scoring (partie 2)
 
-L'API FastAPI sert le modèle champion, exporté dans `models/` sans dépendance à MLflow.
+L'API FastAPI sert le modèle champion, exporté dans `models/` sans dépendance à MLflow, puis converti en ONNX.
 
 ```bash
 cp .env.example .env                 # puis renseigner API_KEY et POSTGRES_PASSWORD
@@ -87,6 +87,21 @@ supprimer les appels de plus de 12 mois :
 docker compose exec db psql -U scoring -c "DELETE FROM predictions WHERE created_at < now() - interval '12 months'"
 ```
 
+## Performance
+
+Le profilage a montré que pandas prenait l'essentiel du temps, pas le modèle. L'API utilise donc NumPy et ONNX Runtime :
+
+| | Avant | Après |
+|---|---|---|
+| Latence p95, 4 appels simultanés | 25,6 ms | **8,5 ms** |
+| Débit, 64 appels simultanés | 203 /s | **588 /s** |
+| Image Docker | 764 Mo | **468 Mo** |
+| Décisions différentes (61 502 clients) | | **0** |
+
+Méthode, comparaisons et limites : [rapport d'optimisation](reports/optimisation/rapport.md).
+
+Si le modèle change, régénérer sa version ONNX : `uv run --all-groups python scripts/export_onnx.py`.
+
 ## Organisation
 
 | Fichier | Contenu |
@@ -105,9 +120,9 @@ docker compose exec db psql -U scoring -c "DELETE FROM predictions WHERE created
 | `src/credit_scoring/monitoring.py` | PSI, indicateurs par jour, alertes |
 | `src/credit_scoring/simulation.py` | demandes simulées à partir du jeu de test |
 | `monitoring/` | tableau de bord Streamlit, rapport Evidently |
-| `models/` | modèle exporté, métadonnées (seuil, variables) et référence du suivi |
-| `scripts/` | construction des features, serveur MLflow, test du serving |
-| `reports/` | figures, captures (MLflow, stockage, tableau de bord), rapport Evidently, sortie du test de serving |
+| `models/` | modèle d'origine et version ONNX, métadonnées (seuil, variables) et référence du suivi |
+| `scripts/` | construction des features, exports du modèle, trafic simulé, profilage et test de charge |
+| `reports/` | rapport d'optimisation, figures, captures (MLflow, stockage, tableau de bord), rapport Evidently, sortie du test de serving |
 
 ## Reproduire
 
