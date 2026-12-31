@@ -74,5 +74,6 @@ class Prediction(BaseModel):
 
 class Sante(BaseModel):
     statut: Literal["ok"]
+    commit: str  # version du code en service
     version_modele: str
     base_de_donnees: Literal["ok", "indisponible", "non configurée"]
