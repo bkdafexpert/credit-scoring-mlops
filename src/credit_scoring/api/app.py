@@ -80,7 +80,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
     app = FastAPI(
         title="Prêt à dépenser : scoring crédit",
         description="Probabilité de défaut d'un client et décision d'octroi, au seuil optimisé sur le coût métier.",
-        version="0.2.0",
+        version="0.3.0",
         lifespan=lifespan,
     )
     app.state.settings = settings
@@ -143,10 +143,11 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
         proba = model.predict_proba(row)
         inference_ms = (time.perf_counter() - start) * 1000
         decision = model.decision(proba)
-        monitored = row[model.monitored_features].iloc[0]
+        values = dict(zip(model.features, row[0].tolist(), strict=True))
+        monitored = {k: values[k] for k in model.monitored_features}
         record |= {
             "has_history": history is not None,
-            "features": {k: None if math.isnan(v) else float(v) for k, v in monitored.items()},
+            "features": {k: None if math.isnan(v) else v for k, v in monitored.items()},
             "score": proba,
             "decision": decision,
             "threshold": model.threshold,

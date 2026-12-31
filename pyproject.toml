@@ -1,19 +1,18 @@
 [project]
 name = "credit-scoring"
-version = "0.2.0"
+version = "0.3.0"
 description = "Modèle de scoring crédit pour Prêt à dépenser (Home Credit) avec suivi MLOps MLflow"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "fastapi",
-    "joblib",
-    "lightgbm>=4.7.0",
+    "httptools",
     "numpy>=2.5.5",
-    "pandas>=3.1.1",
+    "onnxruntime",
     "psycopg[binary,pool]",
     "pydantic-settings",
-    "scikit-learn>=1.9.1",
     "uvicorn",
+    "uvloop",
 ]
 
 [build-system]
@@ -21,15 +20,26 @@ requires = ["uv_build>=0.13.5,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
-# Entraînement (partie 1) : inutile dans l'image de l'API
+# Modèle d'origine LightGBM : l'API ne sert que sa version ONNX
+model = [
+    "joblib",
+    "lightgbm>=4.7.0",
+    "pandas>=3.1.1",
+    "scikit-learn>=1.9.1",
+]
+# Entraînement (partie 1) et conversion ONNX : inutiles dans l'image de l'API
 training = [
+    { include-group = "model" },
     "matplotlib>=3.11.2",
     "mlflow>=3.18.0",
+    "onnxmltools",
+    "skl2onnx",
     "pyarrow>=26.0.1",
     "seaborn>=0.13.2",
     "shap>=0.54.1",
 ]
 dev = [
+    { include-group = "model" },
     "httpx",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
@@ -40,6 +50,7 @@ notebook = [
     "nbconvert>=7.17.2",
 ]
 monitoring = [
+    "pandas>=3.1.1",
     "plotly>=5.24.1",
     "streamlit>=1.69.0",
 ]

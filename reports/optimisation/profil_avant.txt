@@ -1,0 +1,35 @@
+Traitement d'une demande, sans profileur : médiane 3.132 ms, p95 3.505 ms (500 demandes)
+Le détail ci-dessous est mesuré avec cProfile, qui ralentit l'exécution : lire les proportions, pas les durées.
+         20981887 function calls (20301755 primitive calls) in 4.016 seconds
+
+   Ordered by: cumulative time
+   List reduced from 481 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      500    0.007    0.000    4.013    0.008 scripts/profile_api.py:37(call)
+      500    0.012    0.000    4.005    0.008 credit_scoring/api/app.py:122(predict)
+      500    0.017    0.000    2.340    0.005 credit_scoring/api/preprocessing.py:57(build_row)
+      500    0.002    0.000    2.061    0.004 pandas/core/frame.py:466(__init__)
+      500    0.001    0.000    1.529    0.003 pandas/core/internals/construction.py:99(arrays_to_mgr)
+      500    0.002    0.000    1.466    0.003 credit_scoring/api/model.py:25(predict_proba)
+      500    0.140    0.000    1.410    0.003 pandas/core/internals/construction.py:559(_homogenize)
+      500    0.003    0.000    1.260    0.003 lightgbm/sklearn.py:1761(predict_proba)
+      500    0.005    0.000    1.253    0.003 lightgbm/sklearn.py:1219(predict)
+   290316    0.368    0.000    1.156    0.000 pandas/core/construction.py:580(sanitize_array)
+      500    0.001    0.000    1.086    0.002 lightgbm/basic.py:4821(predict)
+      500    0.004    0.000    1.066    0.002 lightgbm/basic.py:1027(predict)
+      500    0.100    0.000    0.938    0.002 lightgbm/basic.py:752(_data_from_pandas)
+  4942717    0.308    0.000    0.586    0.000 {built-in method builtins.isinstance}
+      500    0.001    0.000    0.527    0.001 lightgbm/basic.py:735(_pandas_to_numpy)
+      500    0.001    0.000    0.526    0.001 pandas/core/internals/construction.py:466(nested_data_to_arrays)
+      500    0.001    0.000    0.523    0.001 pandas/core/internals/construction.py:765(to_arrays)
+      500    0.061    0.000    0.499    0.001 lightgbm/basic.py:723(_check_for_bad_pandas_dtypes)
+      500    0.014    0.000    0.475    0.001 pandas/core/internals/construction.py:955(_finalize_columns_and_data)
+      500    0.024    0.000    0.460    0.001 pandas/core/internals/construction.py:1010(convert_object_array)
+   285816    0.265    0.000    0.437    0.000 pandas/core/internals/construction.py:1032(convert)
+  1166000    0.373    0.000    0.374    0.000 pandas/core/arrays/arrow/array.py:1148(__iter__)
+     1000    0.004    0.000    0.356    0.000 pandas/core/frame.py:4283(__getitem__)
+   383000    0.104    0.000    0.305    0.000 lightgbm/basic.py:718(_is_allowed_numpy_dtype)
+  1196764    0.119    0.000    0.276    0.000 pandas/core/dtypes/generic.py:45(_instancecheck)
+
+

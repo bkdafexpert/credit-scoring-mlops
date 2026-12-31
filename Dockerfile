@@ -9,10 +9,9 @@ RUN uv sync --frozen --no-install-project --no-dev
 COPY src ./src
 RUN uv sync --frozen --no-dev
 
-# --- Base d'exécution : libgomp est requis par LightGBM ---
+# --- Base d'exécution ---
 FROM python:3.14-slim AS base
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/* \
-    && useradd --create-home --uid 1000 app
+RUN useradd --create-home --uid 1000 app
 WORKDIR /app
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 
@@ -20,6 +19,8 @@ ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 FROM builder AS test-deps
 RUN uv sync --frozen --group dev
 FROM base AS test
+# libgomp est requis par LightGBM, auquel les tests comparent la version ONNX
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 COPY --from=test-deps --chown=app:app /app /app
 COPY --chown=app:app models ./models
 COPY --chown=app:app tests ./tests
@@ -42,7 +43,7 @@ CMD ["sh", "-c", "exec streamlit run monitoring/dashboard.py --server.address 0.
 # --- Image de l'API : ni uv, ni tests, utilisateur non root ---
 FROM base AS runtime
 COPY --from=builder /app /app
-COPY models ./models
+COPY models/model.onnx models/metadata.json ./models/
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
