@@ -1,0 +1,101 @@
+name: CI/CD
+
+# Tests et image à chaque push ou pull request ; déploiement seulement depuis main
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Un déploiement commencé n'est jamais interrompu
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: scoring_test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1 -d scoring_test" --health-interval 2s --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.5
+          enable-cache: true
+      - name: Installer les dépendances
+        run: uv sync --frozen --group dev
+      - name: Qualité du code (Ruff)
+        run: |
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+      - name: Tests (Pytest)
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/scoring_test
+        run: uv run --no-sync pytest
+
+  image:
+    name: Image Docker
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Construire l'image de l'API
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: runtime
+          load: true
+          tags: credit-scoring-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Démarrer l'image et demander un score
+        env:
+          API_KEY: cle-de-test-ci
+        run: |
+          docker run -d --name api --memory 512m -e API_KEY -e PORT=9000 -p 9000:9000 credit-scoring-api:ci
+          scripts/smoke_test.sh http://localhost:9000 || { docker logs api; exit 1; }
+
+  deploiement:
+    name: Déploiement Railway
+    needs: image
+    # Ignoré tant que la variable RAILWAY_SERVICE n'est pas définie dans les réglages du dépôt
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.RAILWAY_SERVICE != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.API_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Installer Railway
+        run: npm install --global @railway/cli@5.91.2
+      - name: Déployer
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SERVICE: ${{ vars.RAILWAY_SERVICE }}
+        # Railway construit la dernière étape du Dockerfile (runtime) ; la commande échoue si le déploiement échoue
+        run: railway up --service "$SERVICE"
+      - name: Vérifier l'API en ligne et sa base
+        env:
+          API_URL: ${{ vars.API_URL }}
+          EXPECT_DATABASE: "1"
+        run: scripts/smoke_test.sh "$API_URL"
