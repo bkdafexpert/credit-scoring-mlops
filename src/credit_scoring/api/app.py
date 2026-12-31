@@ -7,6 +7,7 @@ import secrets
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Security
 from fastapi.exceptions import RequestValidationError
@@ -23,6 +24,7 @@ from credit_scoring.api.storage import Storage
 logger = logging.getLogger("credit_scoring.api")
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 LOGGED_PATH = "/predict"
+COMMIT_FILE = Path(__file__).with_name("COMMIT")  # écrit par la CI au moment du déploiement
 # Champs personnels : écrits dans la base (accès restreint), jamais dans les journaux texte
 PRIVATE_FIELDS = {"request", "features", "client_id"}
 
@@ -67,6 +69,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
     async def lifespan(app: FastAPI):
         # Une seule fois, au démarrage : le modèle est ensuite réutilisé par toutes les requêtes
         app.state.model = ScoringModel.load(settings.model_dir)
+        app.state.commit = COMMIT_FILE.read_text().strip() if COMMIT_FILE.exists() else "local"
         app.state.storage = storage
         if storage is None and settings.database_url:
             app.state.storage = Storage(settings.database_url.get_secret_value(), settings.db_timeout_s)
@@ -174,6 +177,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None)
                 database = "ok"
             except Exception:
                 database = "indisponible"
-        return Sante(statut="ok", version_modele=request.app.state.model.version, base_de_donnees=database)
+        state = request.app.state
+        return Sante(statut="ok", commit=state.commit, version_modele=state.model.version, base_de_donnees=database)
 
     return app

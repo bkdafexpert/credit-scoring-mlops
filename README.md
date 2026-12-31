@@ -33,7 +33,7 @@ docker compose --profile test run --build --rm tests
 | Route | Rôle |
 |---|---|
 | `POST /predict` | probabilité de défaut et décision (en-tête `X-API-Key` obligatoire) |
-| `GET /health` | état du modèle et de la base |
+| `GET /health` | commit en service, état du modèle et de la base |
 
 - **Entrées** : 10 champs obligatoires et 5 facultatifs ; l'API calcule les ratios. Les autres variables viennent
   de l'historique du client si `client_id` est connu, sinon elles sont absentes (LightGBM accepte les valeurs manquantes).
@@ -87,6 +87,28 @@ supprimer les appels de plus de 12 mois :
 docker compose exec db psql -U scoring -c "DELETE FROM predictions WHERE created_at < now() - interval '12 months'"
 ```
 
+## CI/CD
+
+[`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) enchaîne trois étapes ; un échec arrête la suite.
+
+| Étape | Quand | Contenu |
+|---|---|---|
+| Tests | push sur `main` ou `dev`, pull request | Ruff, puis Pytest avec un vrai PostgreSQL |
+| Image Docker | si les tests passent | construction, démarrage avec 512 Mo, refus sans clé (401), demande d'un score |
+| Déploiement | push sur `main` seulement | `railway up`, puis contrôle que `/health` renvoie le nouveau commit et une base accessible |
+
+**Mise en place sur Railway** (une fois) :
+
+1. Créer un projet avec une base PostgreSQL (service `Postgres`) et un service vide `api`.
+2. Dans les variables du service `api` : `API_KEY` et `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`.
+3. Dans ses réglages : générer un domaine public et indiquer `/health` comme chemin de contrôle (healthcheck).
+4. Créer un jeton de projet (*project token*) pour l'environnement de production.
+5. Sur GitHub, *Settings → Secrets and variables → Actions* : secret `RAILWAY_TOKEN` ; variables `RAILWAY_SERVICE` (`api`)
+   et `API_URL` (adresse publique). Sans `RAILWAY_SERVICE`, l'étape de déploiement est ignorée.
+
+La clé d'API et l'adresse de la base restent chez Railway ; GitHub ne détient que le jeton de déploiement.
+**Revenir en arrière** : redéployer la version précédente depuis Railway, ou annuler le commit avec `git revert`.
+
 ## Performance
 
 Le profilage a montré que pandas prenait l'essentiel du temps, pas le modèle. L'API utilise donc NumPy et ONNX Runtime :
@@ -120,6 +142,7 @@ Si le modèle change, régénérer sa version ONNX : `uv run --all-groups python
 | `src/credit_scoring/monitoring.py` | PSI, indicateurs par jour, alertes |
 | `src/credit_scoring/simulation.py` | demandes simulées à partir du jeu de test |
 | `monitoring/` | tableau de bord Streamlit, rapport Evidently |
+| `.github/workflows/` | pipeline CI/CD |
 | `models/` | modèle d'origine et version ONNX, métadonnées (seuil, variables) et référence du suivi |
 | `scripts/` | construction des features, exports du modèle, trafic simulé, profilage et test de charge |
 | `reports/` | rapport d'optimisation, figures, captures (MLflow, stockage, tableau de bord), rapport Evidently, sortie du test de serving |

@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 # Vérifie qu'une API démarrée répond.  Usage : scripts/smoke_test.sh http://localhost:8000
+# Avec EXPECT_COMMIT, attend que ce commit soit en ligne ; avec EXPECT_DATABASE, exige une base accessible.
 # Avec API_KEY défini, vérifie aussi la clé et un score. Ne pas le faire en production : ces appels seraient journalisés.
 set -euo pipefail
 url=${1%/}
 
-health=$(curl -fsS --retry 30 --retry-delay 2 --retry-all-errors --max-time 10 "$url/health")
-echo "$health"
+for _ in $(seq "${TRIES:-60}"); do
+  health=$(curl -fsS --max-time 10 "$url/health" 2>/dev/null || true)
+  if [[ -n "$health" && "$health" == *"\"commit\":\"${EXPECT_COMMIT:-}"* ]]; then break; fi
+  sleep 2
+done
+echo "${health:-aucune réponse de $url/health}"
+if [[ "$health" != *"\"commit\":\"${EXPECT_COMMIT:-}"* ]]; then echo "commit attendu : ${EXPECT_COMMIT:-tous}"; exit 1; fi
 grep -q '"statut":"ok"' <<<"$health"
 if [[ -n "${EXPECT_DATABASE:-}" ]]; then grep -q '"base_de_donnees":"ok"' <<<"$health"; fi
 [[ -n "${API_KEY:-}" ]] || exit 0

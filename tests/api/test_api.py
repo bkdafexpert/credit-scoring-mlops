@@ -153,7 +153,8 @@ def test_modele_charge_une_seule_fois(settings, storage, demande, monkeypatch):
 
 
 def test_health(client, storage):
-    assert client.get("/health").json() == {"statut": "ok", "version_modele": "1", "base_de_donnees": "ok"}
+    expected = {"statut": "ok", "commit": "local", "version_modele": "1", "base_de_donnees": "ok"}
+    assert client.get("/health").json() == expected
     storage.down = True
     assert client.get("/health").json()["base_de_donnees"] == "indisponible"
     assert storage.records == []
@@ -162,3 +163,12 @@ def test_health(client, storage):
 def test_nouveau_partenaire_est_une_demande_valide(demande):
     result = DemandeCredit(**new_partner(demande | {"client_id": 7}))
     assert (result.client_id, result.score_externe_3) == (None, None)
+
+
+def test_health_indique_le_commit_deploye(settings, storage, monkeypatch, tmp_path):
+    monkeypatch.setattr("credit_scoring.api.app.COMMIT_FILE", tmp_path / "COMMIT")
+    with TestClient(create_app(settings, storage)) as c:
+        assert c.get("/health").json()["commit"] == "local"
+    (tmp_path / "COMMIT").write_text("abc123\n")
+    with TestClient(create_app(settings, storage)) as c:
+        assert c.get("/health").json()["commit"] == "abc123"
